@@ -10,13 +10,20 @@ import org.json.JSONObject
 class WebAlarmBridge(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var lastSyncJson: String? = null
 
     @JavascriptInterface
     fun syncAlarms(jsonList: String) {
+        if (jsonList == lastSyncJson) return
         try {
             val items = AlarmItem.listFromJsonString(jsonList)
             AlarmScheduler.syncAlarms(context, items)
-        } catch (_: Exception) {
+            lastSyncJson = jsonList
+            val future = items.count { it.timestampMs > System.currentTimeMillis() }
+            showToast("Fénix recibió ${items.size} alarma(s); $future futura(s) programada(s) en Android")
+        } catch (error: Exception) {
+            lastSyncJson = null
+            showToast("No se pudo sincronizar la alarma: ${error.message ?: "error de Android"}")
         }
     }
 
